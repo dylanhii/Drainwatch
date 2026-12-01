@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MDL DrainWatch &mdash; IoT Drainage Telemetry &amp; Early Warning</title>
+  <style>
+    :root {
+      --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+      --radius: 16px;
+      --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ================= DARK HYDRO-TECH THEME ================= */
+    [data-theme="dark"] {
+      --bg: #040d1a;
+      --bg-glow: radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.14), transparent 40%),
+                 radial-gradient(circle at 85% 20%, rgba(14, 165, 233, 0.12), transparent 45%),
+                 radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.08), transparent 50%);
+      --surface: rgba(10, 25, 47, 0.82);
+      --surface-solid: #0a192f;
+      --surface-alt: rgba(15, 36, 66, 0.72);
+      --border: rgba(56, 189, 248, 0.22);
+      --border-strong: rgba(34, 211, 238, 0.45);
+      --text: #e2f1ff;
+      --muted: #7da2c8;
+      --primary: #22d3ee;
+      --primary-deep: #0284c7;
+      --primary-soft: rgba(34, 211, 238, 0.14);
+      --safe: #10b981;
+      --safe-soft: rgba(16, 185, 129, 0.16);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.18);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.2);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.16);
+      --shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      --tank-bg: #061326;
+      --chart-grid: rgba(56, 189, 248, 0.12);
+      --chart-label: #7da2c8;
+    }
+
+    /* ================= LIGHT AQUA-TECH THEME ================= */
+    [data-theme="light"] {
+      --bg: #eaf5fc;
+      --bg-glow: radial-gradient(circle at 12% 10%, rgba(14, 165, 233, 0.16), transparent 42%),
+                 radial-gradient(circle at 88% 18%, rgba(6, 182, 212, 0.14), transparent 45%);
+      --surface: rgba(255, 255, 255, 0.88);
+      --surface-solid: #ffffff;
+      --surface-alt: rgba(240, 249, 255, 0.9);
+      --border: rgba(14, 165, 233, 0.22);
+      --border-strong: rgba(2, 132, 199, 0.45);
+      --text: #0b2239;
+      --muted: #4b6b88;
+      --primary: #0284c7;
+      --primary-deep: #0369a1;
+      --primary-soft: rgba(2, 132, 199, 0.12);
+      --safe: #059669;
+      --safe-soft: #d1fae5;
+      --warning: #d97706;
+      --warning-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --shadow: 0 8px 28px rgba(2, 132, 199, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      --tank-bg: #e0f2fe;
+      --chart-grid: rgba(2, 132, 199, 0.12);
+      --chart-label: #4b6b88;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
+      color: var(--text);
+      line-height: 1.5;
+      transition: background-color var(--transition), color var(--transition);
+      min-height: 100vh;
+    }
+
+    /* Subtle Tech Grid Overlay */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(var(--chart-grid) 1px, transparent 1px),
+                        linear-gradient(90deg, var(--chart-grid) 1px, transparent 1px);
+      background-size: 42px 42px;
+      opacity: 0.35;
+      z-index: -1;
+    }
+
+    /* Top Hydro-Tech Header */
+    .topbar {
+      position: relative;
+      background: linear-gradient(135deg, #031327 0%, #072b4d 55%, #0a486b 100%);
+      color: #f0f9ff;
+      padding: 16px 26px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-bottom: 1px solid rgba(34, 211, 238, 0.35);
+      box-shadow: 0 6px 24px rgba(2, 12, 27, 0.35);
+      overflow: hidden;
+    }
+    .topbar-wave {
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 100%;
+      height: 16px;
+      pointer-events: none;
+      opacity: 0.45;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 1;
+    }
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.18);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      color: #67e8f9;
+    }
+    .brand p {
+      font-size: 0.78rem;
+      color: #bae6fd;
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      z-index: 1;
+    }
+    .pill-btn {
+      border: 1px solid rgba(186, 230, 253, 0.28);
+      background: rgba(7, 30, 56, 0.65);
+      color: #e0f2fe;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+    }
+    .pill-btn:hover { background: rgba(14, 165, 233, 0.3); border-color: #38bdf8; }
+    .pill-btn.active {
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      border-color: #67e8f9;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.45);
+    }
+    .pill-btn.alert-on {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: #6ee7b7;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.4);
+    }
+
+    /* Automated Early Warning Banner */
+    #earlyWarningBanner {
+      display: none;
+      padding: 12px 26px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      backdrop-filter: blur(10px);
+      animation: pulseBanner 1.8s infinite;
+    }
+    #earlyWarningBanner.show { display: flex; }
+    #earlyWarningBanner.warning { background: var(--warning-soft); color: var(--warning); border-bottom: 2px solid var(--warning); }
+    #earlyWarningBanner.danger { background: var(--danger-soft); color: var(--danger); border-bottom: 2px solid var(--danger); }
+    @keyframes pulseBanner {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.82; }
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Glassmorphic Hydro Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      transition: border-color var(--transition), transform var(--transition);
+    }
+    .card:hover { border-color: var(--border-strong); }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: 0.01em;
+    }
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 10px var(--primary);
+      animation: pingDot 1.6s infinite;
+    }
+    @keyframes pingDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    /* Architecture Pipeline */
+    .arch-flow {
+      display: grid;
+      grid-template-columns: 1.15fr auto 1fr auto 1.15fr auto 0.9fr;
+      align-items: center;
+      gap: 10px;
+    }
+    .arch-col { display: flex; flex-direction: column; gap: 8px; }
+    .arch-box {
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      position: relative;
+      overflow: hidden;
+    }
+    .arch-box::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--primary);
+    }
+    .arch-box.node::before { background: var(--safe); }
+    .arch-box.hub::before { background: var(--primary); }
+    .arch-box.cloud::before { background: var(--purple); }
+    .arch-box.user::before { background: var(--warning); }
+    .arch-box strong { display: block; font-size: 0.82rem; margin-bottom: 2px; }
+    .arch-mono { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+    .arch-arrow {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .arch-arrow span { display: block; font-size: 1.1rem; line-height: 1.1; }
+
+    /* Scenario Controls */
+    .sim-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      backdrop-filter: blur(12px);
+    }
+    .scenario-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .btn.primary {
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 2px 12px rgba(6, 182, 212, 0.35);
+    }
+    .btn.primary:hover { filter: brightness(1.1); }
+    .btn.danger {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    /* Node Cards */
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .node-layout {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* Animated Hydro Tank */
+    .tank-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .tank {
+      position: relative;
+      width: 84px;
+      height: 200px;
+      border: 2px solid var(--border-strong);
+      border-top: none;
+      border-radius: 0 0 16px 16px;
+      background: var(--tank-bg);
+      overflow: hidden;
+      box-shadow: inset 0 0 18px rgba(6, 182, 212, 0.15);
+    }
+    .tank-water {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(180deg, rgba(34, 211, 238, 0.9) 0%, rgba(2, 132, 199, 0.95) 100%);
+      transition: height 0.65s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
+    }
+    .tank-water::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: -25%;
+      width: 150%;
+      height: 8px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+      border-radius: 50%;
+      animation: waveSurface 2.8s ease-in-out infinite alternate;
+    }
+    @keyframes waveSurface {
+      0% { transform: translateX(-12%) translateY(0px); }
+      100% { transform: translateX(12%) translateY(2px); }
+    }
+    .tank-water.warning {
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.92) 0%, rgba(217, 119, 6, 0.96) 100%);
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.45);
+    }
+    .tank-water.danger {
+      background: linear-gradient(180deg, rgba(248, 113, 113, 0.94) 0%, rgba(220, 38, 38, 0.98) 100%);
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.55);
+    }
+    .thresh-line {
+      position: absolute;
+      left: 0; right: 0;
+      border-top: 1.5px dashed;
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      font-weight: 700;
+      padding-left: 4px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .thresh-line.warn { border-color: var(--warning); color: var(--warning); }
+    .thresh-line.dang { border-color: var(--danger); color: var(--danger); }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .metric-label { font-size: 0.72rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-val { font-family: var(--font-mono); font-size: 1.22rem; font-weight: 800; margin-top: 2px; color: var(--text); }
+    .metric-sub { font-size: 0.73rem; color: var(--muted); margin-top: 2px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .badge.SAFE { background: var(--safe-soft); color: var(--safe); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge.WARNING { background: var(--warning-soft); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge.DANGER { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.45); }
+    .badge.LSTM { background: var(--purple-soft); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.4); }
+
+    .lstm-strip {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--purple-soft);
+      border: 1px solid rgba(167, 139, 250, 0.32);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+    }
+
+    .manual-sliders {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .manual-sliders input[type="range"] { width: 100%; accent-color: var(--primary); margin-top: 4px; cursor: pointer; }
+
+    /* Bottom Grid */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+    canvas#liveChart, canvas#predChart { width: 100%; height: 270px; display: block; }
+    .charts-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .gauge-card-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 6px 0;
+    }
+    .gauge-svg-wrap { position: relative; width: 230px; height: 155px; }
+    .gauge-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 10px;
+      pointer-events: none;
+    }
+    .gauge-score { font-family: var(--font-mono); font-size: 2rem; font-weight: 800; line-height: 1; }
+    .gauge-signal { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 800; margin-top: 4px; letter-spacing: 0.04em; }
+    .gauge-stats {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .gauge-stat {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+    }
+    .gauge-stat span { display: block; font-size: 0.68rem; color: var(--muted); font-weight: 600; }
+    .gauge-stat strong { font-family: var(--font-mono); font-size: 0.88rem; }
+    .scene3d-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: radial-gradient(circle at 50% 35%, rgba(6, 182, 212, 0.12), transparent 70%), var(--tank-bg);
+    }
+    .scene3d-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .scene3d-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .cad-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 6px 13px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s;
+    }
+    .cad-btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .cad-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
+    }
+    canvas#scene3d {
+      width: 100%;
+      height: 440px;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas#scene3d:active { cursor: grabbing; }
+    #card3dModel:fullscreen, #card3dModel:-webkit-full-screen {
+      background: var(--bg);
+      padding: 18px 22px;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+    }
+    #card3dModel:fullscreen .scene3d-wrap, #card3dModel:-webkit-full-screen .scene3d-wrap {
+      flex: 1;
+      display: flex;
+    }
+    #card3dModel:fullscreen canvas#scene3d, #card3dModel:-webkit-full-screen canvas#scene3d {
+      height: 100%;
+    }
+    .scene3d-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--surface);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+
+    .alert-list {
+      max-height: 295px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+    .alert-item {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--warning);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      font-size: 0.82rem;
+    }
+    .alert-item.DANGER { border-left-color: var(--danger); background: var(--danger-soft); }
+    .alert-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .alert-action { font-size: 0.75rem; color: var(--muted); margin-top: 4px; font-style: italic; }
+
+    /* Calibration */
+    .calib-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.84rem;
+    }
+    .calib-grid label { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .calib-grid input[type="number"], .calib-grid select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    @media (max-width: 1024px) {
+      .arch-flow { grid-template-columns: 1fr; }
+      .arch-arrow { transform: rotate(90deg); margin: 4px 0; }
+      .nodes-grid, .bottom-grid, .charts-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Hydro-Tech Navigation -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>MDL DrainWatch <span class="brand-tag">3&times; ESP32-S3</span></h1>
+        <p>Majlis Daerah Limbang &bull; IoT Drainage Telemetry, LSTM Forecasting &amp; Early Warning</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <a href="data/firmware.html" class="pill-btn" style="text-decoration:none;">Firmware &amp; Wi-Fi</a>
+      <button id="btnTheme" class="pill-btn" onclick="toggleTheme()">Light Mode</button>
+      <button id="btnModeSim" class="pill-btn active" onclick="setMode('SIM')">Simulation</button>
+      <button id="btnModeLive" class="pill-btn" onclick="setMode('LIVE')">Live ESP32-S3</button>
+      <button id="btnNotif" class="pill-btn" onclick="toggleBrowserAlerts()">Auto-Alerts: OFF</button>
+    </div>
+
+    <svg class="topbar-wave" viewBox="0 0 1440 40" preserveAspectRatio="none">
+      <path fill="#22d3ee" fill-opacity="0.35" d="M0,20 C240,40 480,0 720,20 C960,40 1200,0 1440,20 L1440,40 L0,40 Z"/>
+    </svg>
+  </header>
+
+  <!-- Automated Early Warning Banner (Requirement #5) -->
+  <div id="earlyWarningBanner">
+    <span id="bannerText">Automated Warning: Water level approaching critical threshold.</span>
+    <button class="btn" onclick="acknowledgeBanner()">Acknowledge</button>
+  </div>
+
+  <main class="container">
+
+    <!-- 3D System Concept & Telemetry Pipeline -->
+    <section class="card" id="card3dModel">
+      <div class="card-header">
+        <div class="card-title"><span class="live-dot"></span> System Architecture &amp; 3D Concept Model (3&times; ESP32-S3)</div>
+        <span id="cycleStatus" class="badge SAFE">NEXT READING: <strong id="countdown">30</strong>s</span>
+      </div>
+
+      <div class="scene3d-toolbar">
+        <div class="scene3d-row">
+          <button id="btn3DRotate" class="cad-btn active" onclick="toggle3DRotate()">&#x1F504; 360&deg; Spin</button>
+          <button id="btn3DSweep" class="cad-btn" onclick="toggle3DSweep()">&#x1F3A5; Orbital Sweep</button>
+          <button id="btnFocusFULL" class="cad-btn active" onclick="focus3D('FULL')">Full Scene</button>
+          <button id="btnFocusNODE_A" class="cad-btn" onclick="focus3D('NODE_A')">&#x1F50D; Node A (ESP32-S3)</button>
+          <button id="btnFocusNODE_B" class="cad-btn" onclick="focus3D('NODE_B')">&#x1F50D; Node B (ESP32-S3)</button>
+          <button id="btnFocusHUB" class="cad-btn" onclick="focus3D('HUB')">&#x1F50D; Main Hub &amp; Office</button>
+          <button id="btnFocusTOP" class="cad-btn" onclick="focus3D('TOP')">Top View</button>
+          <button class="cad-btn" onclick="zoom3D(0.18)" title="Zoom In">+</button>
+          <button class="cad-btn" onclick="zoom3D(-0.18)" title="Zoom Out">&minus;</button>
+          <button class="cad-btn" onclick="reset3D()">Reset</button>
+          <button id="btn3DFullscreen" class="cad-btn" onclick="toggle3DFullscreen()">&#x26F6; Full Screen</button>
+        </div>
+      </div>
+
+      <div class="scene3d-wrap">
+        <canvas id="scene3d" width="1200" height="440"></canvas>
+        <div class="scene3d-hint">Click House or any Drain to isolate &amp; zoom &bull; Click Full Scene to restore</div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; font-family:var(--font-mono); font-size:0.74rem; color:var(--muted);">
+        <button id="pillOpNODE_A" class="badge SAFE" style="cursor:pointer;" onclick="cycleEspStatus('NODE_A')" title="Click to toggle ESP32-S3 status">
+          Node A: <span id="opStatusNODE_A">Active Online</span> &bull; <span id="archNodeAPower">Solar: Charging &bull; Batt: 88%</span>
+        </button>
+        <button id="pillOpNODE_B" class="badge SAFE" style="cursor:pointer;" onclick="cycleEspStatus('NODE_B')" title="Click to toggle ESP32-S3 status">
+          Node B: <span id="opStatusNODE_B">Active Online</span> &bull; <span id="archNodeBPower">Solar: Charging &bull; Batt: 84%</span>
+        </button>
+        <button id="pillOpHUB" class="badge SAFE" style="cursor:pointer;" onclick="cycleEspStatus('HUB')" title="Click to toggle ESP32-S3 status">
+          Main Hub: <span id="opStatusHUB">Active Online</span> &bull; <span id="archHubPower">Solar: Charging &bull; Batt: 92%</span>
+        </button>
+        <span style="font-size:0.7rem;">(Click any ESP badge to toggle Online / Offline / Maintenance)</span>
+      </div>
+    </section>
+
+    <!-- Simulation Controls -->
+    <section class="sim-bar" id="simBar">
+      <div>
+        <strong>Hydro-Simulation Scenarios:</strong>
+        <span style="font-size:0.8rem; color:var(--muted);">Test automated warnings &amp; LSTM forecasting</span>
+      </div>
+      <div class="scenario-btns">
+        <button class="btn" onclick="applyScenario('DRY')">Normal / Dry</button>
+        <button class="btn" onclick="applyScenario('MODERATE')">Moderate Rain</button>
+        <button class="btn" onclick="applyScenario('SURGE')">Monsoon Surge (Early Warning)</button>
+        <button class="btn danger" onclick="applyScenario('CRITICAL')">Flash Flood (Danger)</button>
+        <button class="btn primary" onclick="stepSimulation()">Step 30s Reading</button>
+      </div>
+    </section>
+
+    <!-- Threshold Calibration -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">Threshold Algorithm Calibration</div>
+      </div>
+      <div class="calib-grid">
+        <label>Warning (cm):
+          <input type="number" id="inputWarn" value="75" min="20" max="140" onchange="updateThresholds()">
+        </label>
+        <label>Danger (cm):
+          <input type="number" id="inputDanger" value="110" min="30" max="150" onchange="updateThresholds()">
+        </label>
+        <label>Cycle Speed:
+          <select id="simSpeed" onchange="resetTimer()">
+            <option value="1000">Live Stream (1s = 30s cycle)</option>
+            <option value="3000" selected>Fast Demo (3s = 30s cycle)</option>
+            <option value="30000">Real-Time (30s cycle)</option>
+          </select>
+        </label>
+        <span style="font-family:var(--font-mono); color:var(--muted); font-size:0.78rem;">
+          SAFE &lt; <span id="lblWarn">75</span> cm &bull; DANGER &ge; <span id="lblDang">110</span> cm
+        </span>
+      </div>
+    </section>
+
+    <!-- Node A & Node B Hydro Telemetry -->
+    <section class="nodes-grid">
+      <!-- Node A -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Sensor Node A &mdash; Drainage Location A</div>
+            <div style="font-size:0.76rem; color:var(--muted);">Main Culvert &bull; ESP32-S3 + Ultrasonic + Rain</div>
+          </div>
+          <span id="badgeA" class="badge SAFE">SAFE</span>
+        </div>
+
+        <div class="node-layout">
+          <div class="tank-wrap">
+            <div class="tank">
+              <div id="warnLineA" class="thresh-line warn">WARN</div>
+              <div id="dangLineA" class="thresh-line dang">DANGER</div>
+              <div id="waterA" class="tank-water" style="height:23%"></div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--muted);">MAX 150 cm</div>
+          </div>
+
+          <div>
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <div class="metric-label">Water Level</div>
+                <div class="metric-val" id="levelA">34.5 cm</div>
+                <div class="metric-sub" id="pctA">23% capacity</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Rainfall</div>
+                <div class="metric-val" id="rainA">Dry (12%)</div>
+                <div class="metric-sub" id="rainSubA">No active rainfall</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Solar + Battery</div>
+                <div class="metric-val" id="battA">88%</div>
+                <div class="metric-sub" id="solarA">Solar Charging</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">LSTM (+15m)</div>
+                <div class="metric-val" id="pred15A">35.6 cm</div>
+                <div class="metric-sub" id="predStatusA">Predicted: SAFE</div>
+              </div>
+            </div>
+
+            <div class="lstm-strip">
+              <span>LSTM: +5m <b id="p5A">35.1</b> | +10m <b id="p10A">35.4</b> | +15m <b id="p15A">35.6</b> cm</span>
+              <span id="earlyBadgeA" class="badge LSTM" style="display:none;">EARLY WARNING</span>
+            </div>
+
+            <div class="manual-sliders" id="slidersA">
+              <label>Water Level (<span id="sliderValA">34.5</span> cm)
+                <input type="range" min="0" max="150" step="1" value="35" oninput="manualAdjust('NODE_A','water',this.value)">
+              </label>
+              <label>Rain Intensity (<span id="sliderRainA">12</span>%)
+                <input type="range" min="0" max="100" step="1" value="12" oninput="manualAdjust('NODE_A','rain',this.value)">
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Node B -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Sensor Node B &mdash; Drainage Location B</div>
+            <div style="font-size:0.76rem; color:var(--muted);">Market Outlet &bull; ESP32-S3 + Ultrasonic + Rain</div>
+          </div>
+          <span id="badgeB" class="badge SAFE">SAFE</span>
+        </div>
+
+        <div class="node-layout">
+          <div class="tank-wrap">
+            <div class="tank">
+              <div id="warnLineB" class="thresh-line warn">WARN</div>
+              <div id="dangLineB" class="thresh-line dang">DANGER</div>
+              <div id="waterB" class="tank-water" style="height:28%"></div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--muted);">MAX 150 cm</div>
+          </div>
+
+          <div>
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <div class="metric-label">Water Level</div>
+                <div class="metric-val" id="levelB">42.0 cm</div>
+                <div class="metric-sub" id="pctB">28% capacity</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Rainfall</div>
+                <div class="metric-val" id="rainB">Dry (18%)</div>
+                <div class="metric-sub" id="rainSubB">No active rainfall</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Solar + Battery</div>
+                <div class="metric-val" id="battB">84%</div>
+                <div class="metric-sub" id="solarB">Solar Charging</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">LSTM (+15m)</div>
+                <div class="metric-val" id="pred15B">43.5 cm</div>
+                <div class="metric-sub" id="predStatusB">Predicted: SAFE</div>
+              </div>
+            </div>
+
+            <div class="lstm-strip">
+              <span>LSTM: +5m <b id="p5B">42.8</b> | +10m <b id="p10B">43.2</b> | +15m <b id="p15B">43.5</b> cm</span>
+              <span id="earlyBadgeB" class="badge LSTM" style="display:none;">EARLY WARNING</span>
+            </div>
+
+            <div class="manual-sliders" id="slidersB">
+              <label>Water Level (<span id="sliderValB">42.0</span> cm)
+                <input type="range" min="0" max="150" step="1" value="42" oninput="manualAdjust('NODE_B','water',this.value)">
+              </label>
+              <label>Rain Intensity (<span id="sliderRainB">18</span>%)
+                <input type="range" min="0" max="100" step="1" value="18" oninput="manualAdjust('NODE_B','rain',this.value)">
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Side-by-Side Charts: LIVE DATA & PREDICTION DATA -->
+    <section class="charts-row">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="live-dot"></span> LIVE DATA &mdash; Real-Time Water Level</div>
+            <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--muted);">
+              <span style="color:#22d3ee; font-weight:700;">&mdash; Node A</span> &nbsp;
+              <span style="color:#a78bfa; font-weight:700;">&mdash; Node B</span>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnGraphPlay" class="btn primary" onclick="toggleGraphPlay()">Pause</button>
+            <button class="btn" onclick="simulateStormWave()">Simulate Storm Wave</button>
+          </div>
+        </div>
+        <canvas id="liveChart" width="640" height="270"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" style="color:var(--purple);">PREDICTION DATA &mdash; LSTM Forecasting (+5m to +15m)</div>
+            <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--muted);">
+              <span style="color:#22d3ee; font-weight:700;">- - Node A Forecast</span> &nbsp;
+              <span style="color:#a78bfa; font-weight:700;">- - Node B Forecast</span>
+            </div>
+          </div>
+          <span id="predHeaderBadge" class="badge LSTM">LSTM ACTIVE</span>
+        </div>
+        <canvas id="predChart" width="640" height="270"></canvas>
+      </div>
+    </section>
+
+    <!-- Crypto-Style Circular Trend Gauge & Officer Alert Log -->
+    <section class="bottom-grid" style="grid-template-columns: 0.9fr 1.3fr;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">LSTM Future Water Trend Gauge</div>
+          <span id="gaugeBadge" class="badge SAFE">STABLE</span>
+        </div>
+        <div class="gauge-card-body">
+          <div class="gauge-svg-wrap">
+            <svg viewBox="0 0 220 140" width="230" height="155">
+              <defs>
+                <linearGradient id="trendGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#10b981"/>
+                  <stop offset="50%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#ef4444"/>
+                </linearGradient>
+              </defs>
+              <!-- Background Track Arc -->
+              <path d="M 22 122 A 88 88 0 0 1 198 122" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="16" stroke-linecap="round"/>
+              <!-- Colored Value Arc -->
+              <path id="gaugeArc" d="M 22 122 A 88 88 0 0 1 198 122" fill="none" stroke="url(#trendGrad)" stroke-width="16" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="200"/>
+              <!-- Indicator Needle Dot -->
+              <circle id="gaugeKnob" cx="110" cy="34" r="7" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>
+            </svg>
+            <div class="gauge-center">
+              <div id="gaugeScore" class="gauge-score">24</div>
+              <div id="gaugeSignal" class="gauge-signal" style="color:var(--safe);">STABLE &#x25BC;</div>
+            </div>
+          </div>
+
+          <div class="gauge-stats">
+            <div class="gauge-stat">
+              <span>Momentum</span>
+              <strong id="gaugeRate">+0.0 cm/m</strong>
+            </div>
+            <div class="gauge-stat">
+              <span>+15m Peak</span>
+              <strong id="gaugePeak">43.5 cm</strong>
+            </div>
+            <div class="gauge-stat">
+              <span>Confidence</span>
+              <strong id="gaugeConf">94.2%</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Automated Early Warning Log</div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" onclick="exportCsv()">Export CSV</button>
+            <button class="btn" onclick="clearAlerts()">Clear</button>
+          </div>
+        </div>
+        <div id="alertList" class="alert-list">
+          <div style="color:var(--muted); font-size:0.84rem;">No active warnings. System monitoring normally.</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ------------------------- THEME TOGGLE ----------------------------------
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('mdl_theme', theme);
+      const btn = document.getElementById('btnTheme');
+      btn.textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+      if (typeof renderChart === 'function' && typeof appState !== 'undefined') renderChart();
+    }
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    }
+
+    // ------------------------- STATE & CONFIG --------------------------------
+    let mode = 'SIM';
+    let graphPlaying = true;
+    let stormWaveStep = 0;
+    let browserAlertsEnabled = false;
+    let scenario = 'DRY';
+    let countdownSec = 30;
+    let timerHandle = null;
+    let countdownHandle = null;
+
+    const config = {
+      drainDepthCm: 150,
+      warningThresholdCm: 75,
+      dangerThresholdCm: 110
+    };
+
+    const appState = {
+      hub: { batteryPct: 92, solarCharging: true, opStatus: 'Active Online' },
+      nodes: {
+        NODE_A: {
+          id: 'NODE_A', name: 'Sensor Node A', waterLevelCm: 34.5,
+          rainIntensity: 12, isRaining: false, batteryPct: 88, solarCharging: true,
+          opStatus: 'Active Online',
+          status: 'SAFE', predicted5mCm: 35.1, predicted10mCm: 35.4, predicted15mCm: 35.6,
+          predictedStatus: 'SAFE', earlyWarning: false, history: []
+        },
+        NODE_B: {
+          id: 'NODE_B', name: 'Sensor Node B', waterLevelCm: 42.0,
+          rainIntensity: 18, isRaining: false, batteryPct: 84, solarCharging: true,
+          opStatus: 'Active Online',
+          status: 'SAFE', predicted5mCm: 42.8, predicted10mCm: 43.2, predicted15mCm: 43.5,
+          predictedStatus: 'SAFE', earlyWarning: false, history: []
+        }
+      },
+      alerts: []
+    };
+
+    for (let i = 14; i >= 1; i--) {
+      const ts = new Date(Date.now() - i * 30000).toISOString();
+      const waveA = 32 + Math.sin(i * 0.45) * 4 + (14 - i) * 0.25;
+      const waveB = 39 + Math.cos(i * 0.4) * 4.5 + (14 - i) * 0.3;
+      appState.nodes.NODE_A.history.push({ ts, waterLevelCm: Number(waveA.toFixed(1)), rainIntensity: 12 });
+      appState.nodes.NODE_B.history.push({ ts, waterLevelCm: Number(waveB.toFixed(1)), rainIntensity: 18 });
+    }
+
+    function classifyLevel(cm) {
+      if (cm >= config.dangerThresholdCm) return 'DANGER';
+      if (cm >= config.warningThresholdCm) return 'WARNING';
+      return 'SAFE';
+    }
+
+    function runLstmForecast(node) {
+      const recent = node.history.slice(-8);
+      let velocityPerMin = 0;
+      if (recent.length >= 2) {
+        const first = recent[0];
+        const last = recent[recent.length - 1];
+        const dtMin = Math.max(0.5, (new Date(last.ts) - new Date(first.ts)) / 60000);
+        velocityPerMin = (last.waterLevelCm - first.waterLevelCm) / dtMin;
+      }
+      const rainDrive = node.isRaining ? (node.rainIntensity / 100) * 2.1 : -0.2;
+      const effectiveRate = velocityPerMin * 0.65 + rainDrive * 0.35;
+
+      const project = (mins) => {
+        const raw = node.waterLevelCm + effectiveRate * mins * (1 - 0.015 * mins);
+        return Number(Math.max(0, Math.min(config.drainDepthCm, raw)).toFixed(1));
+      };
+
+      node.predicted5mCm = project(5);
+      node.predicted10mCm = project(10);
+      node.predicted15mCm = project(15);
+      const peak = Math.max(node.predicted5mCm, node.predicted10mCm, node.predicted15mCm);
+      node.predictedStatus = classifyLevel(peak);
+      node.earlyWarning = node.predictedStatus !== 'SAFE' && node.status === 'SAFE';
+    }
+
+    function pushAlert(nodeId, type, severity, message) {
+      const actionMap = {
+        WARNING: 'Action: Alert MDL field standby unit & inspect drain grating.',
+        DANGER: 'URGENT: Dispatch MDL response team & activate flood barrier/pump!'
+      };
+      appState.alerts.unshift({
+        ts: new Date().toLocaleTimeString(),
+        nodeId, type, severity, message,
+        action: actionMap[severity] || ''
+      });
+      if (appState.alerts.length > 40) appState.alerts.pop();
+
+      showBanner(severity, message);
+      if (browserAlertsEnabled && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(`MDL DrainWatch ${severity}`, { body: message });
+      }
+      sendTelegramNotification(severity, message);
+    }
+
+    function sendTelegramNotification(severity, message) {
+      const cfg = JSON.parse(localStorage.getItem('mdl_firmware_cfg') || '{}');
+      const token = cfg.telegramToken || '9134406278:AAHvIxnEpzrXejWLxg3GIutZDlXATGVi8Dw';
+      const chatId = cfg.telegramChatId || '';
+      if (!token || !chatId) return;
+      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: `[MDL DrainWatch ${severity}] ${message}`
+        })
+      }).catch(() => {});
+    }
+
+    function sendTelegramNotification(severity, message) {
+      const cfg = JSON.parse(localStorage.getItem('mdl_firmware_cfg') || '{}');
+      const token = cfg.telegramToken || '9134406278:AAHvIxnEpzrXejWLxg3GIutZDlXATGVi8Dw';
+      const chatId = cfg.telegramChatId || '';
+      if (!token || !chatId) return;
+      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: `[MDL DrainWatch ${severity}] ${message}`
+        })
+      }).catch(() => {});
+    }
+
+    function showBanner(severity, text) {
+      const banner = document.getElementById('earlyWarningBanner');
+      banner.className = `show ${severity.toLowerCase()}`;
+      document.getElementById('bannerText').textContent = `[AUTOMATED ${severity}] ${text}`;
+    }
+
+    function acknowledgeBanner() {
+      document.getElementById('earlyWarningBanner').className = '';
+    }
+
+    function evaluateNode(node) {
+      const prev = node.status;
+      node.status = classifyLevel(node.waterLevelCm);
+      runLstmForecast(node);
+
+      if (node.status !== 'SAFE' && node.status !== prev) {
+        pushAlert(node.id, 'THRESHOLD', node.status,
+          `${node.name} crossed ${node.status} threshold at ${node.waterLevelCm.toFixed(1)} cm.`);
+      } else if (node.earlyWarning) {
+        pushAlert(node.id, 'LSTM_PREDICTION', node.predictedStatus,
+          `Early Warning: LSTM forecasts ${node.name} reaching ${node.predicted15mCm.toFixed(1)} cm (${node.predictedStatus}) within 15 min.`);
+      }
+    }
+
+    function stepSimulation() {
+      if (mode !== 'SIM') return;
+      ['NODE_A', 'NODE_B'].forEach((id, idx) => {
+        const n = appState.nodes[id];
+        let delta = 0;
+        if (scenario === 'DRY') {
+          n.rainIntensity = Math.max(5, Math.min(20, n.rainIntensity + (Math.random() - 0.5) * 4));
+          n.isRaining = false;
+          delta = (35 - n.waterLevelCm) * 0.1 + (Math.random() - 0.5) * 1.2;
+        } else if (scenario === 'MODERATE') {
+          n.rainIntensity = Math.max(35, Math.min(60, n.rainIntensity + (Math.random() - 0.4) * 6));
+          n.isRaining = true;
+          delta = 1.4 + Math.random() * 1.2;
+        } else if (scenario === 'SURGE') {
+          n.rainIntensity = Math.max(70, Math.min(92, n.rainIntensity + (Math.random() - 0.3) * 5));
+          n.isRaining = true;
+          delta = 3.2 + idx * 0.6 + Math.random() * 1.5;
+        } else if (scenario === 'CRITICAL') {
+          n.rainIntensity = 96;
+          n.isRaining = true;
+          delta = 5.5 + Math.random() * 2.0;
+        }
+        n.waterLevelCm = Number(Math.max(5, Math.min(config.drainDepthCm, n.waterLevelCm + delta)).toFixed(1));
+        n.history.push({ ts: new Date().toISOString(), waterLevelCm: n.waterLevelCm, rainIntensity: n.rainIntensity });
+        if (n.history.length > 60) n.history.shift();
+        evaluateNode(n);
+      });
+      countdownSec = 30;
+      render();
+    }
+
+    function applyScenario(type) {
+      scenario = type;
+      if (type === 'DRY') {
+        appState.nodes.NODE_A.waterLevelCm = 34; appState.nodes.NODE_A.rainIntensity = 12; appState.nodes.NODE_A.isRaining = false;
+        appState.nodes.NODE_B.waterLevelCm = 41; appState.nodes.NODE_B.rainIntensity = 15; appState.nodes.NODE_B.isRaining = false;
+      } else if (type === 'MODERATE') {
+        appState.nodes.NODE_A.waterLevelCm = 52; appState.nodes.NODE_A.rainIntensity = 48; appState.nodes.NODE_A.isRaining = true;
+        appState.nodes.NODE_B.waterLevelCm = 58; appState.nodes.NODE_B.rainIntensity = 52; appState.nodes.NODE_B.isRaining = true;
+      } else if (type === 'SURGE') {
+        appState.nodes.NODE_A.waterLevelCm = 66; appState.nodes.NODE_A.rainIntensity = 84; appState.nodes.NODE_A.isRaining = true;
+        appState.nodes.NODE_B.waterLevelCm = 70; appState.nodes.NODE_B.rainIntensity = 88; appState.nodes.NODE_B.isRaining = true;
+      } else if (type === 'CRITICAL') {
+        appState.nodes.NODE_A.waterLevelCm = 114; appState.nodes.NODE_A.rainIntensity = 96; appState.nodes.NODE_A.isRaining = true;
+        appState.nodes.NODE_B.waterLevelCm = 119; appState.nodes.NODE_B.rainIntensity = 98; appState.nodes.NODE_B.isRaining = true;
+      }
+      stepSimulation();
+    }
+
+    function manualAdjust(nodeId, field, val) {
+      const n = appState.nodes[nodeId];
+      if (field === 'water') {
+        n.waterLevelCm = Number(val);
+        n.history.push({ ts: new Date().toISOString(), waterLevelCm: n.waterLevelCm, rainIntensity: n.rainIntensity });
+        if (n.history.length > 60) n.history.shift();
+      } else {
+        n.rainIntensity = Number(val);
+        n.isRaining = n.rainIntensity > 20;
+      }
+      evaluateNode(n);
+      render();
+    }
+
+    async function pollBackend() {
+      if (mode !== 'LIVE') return;
+      try {
+        const res = await fetch('/api/state');
+        if (!res.ok) return;
+        const data = await res.json();
+        Object.assign(config, data.config);
+        appState.hub = data.hub;
+        appState.nodes = data.nodes;
+        if (data.alerts && data.alerts.length) {
+          appState.alerts = data.alerts.map(a => ({
+            ts: new Date(a.ts).toLocaleTimeString(),
+            nodeId: a.nodeId,
+            type: a.type,
+            severity: a.severity,
+            message: a.message,
+            action: a.severity === 'DANGER'
+              ? 'URGENT: Dispatch MDL response team immediately!'
+              : 'Action: Alert MDL standby unit.'
+          }));
+        }
+        render();
+      } catch (e) {}
+    }
+
+    function renderNode(node, suffix) {
+      const pct = Math.round((node.waterLevelCm / config.drainDepthCm) * 100);
+      const badge = document.getElementById(`badge${suffix}`);
+      badge.className = `badge ${node.status}`;
+      badge.textContent = node.status;
+
+      const waterEl = document.getElementById(`water${suffix}`);
+      waterEl.style.height = `${pct}%`;
+      waterEl.className = `tank-water ${node.status !== 'SAFE' ? node.status.toLowerCase() : ''}`;
+
+      document.getElementById(`warnLine${suffix}`).style.bottom = `${(config.warningThresholdCm / config.drainDepthCm) * 100}%`;
+      document.getElementById(`dangLine${suffix}`).style.bottom = `${(config.dangerThresholdCm / config.drainDepthCm) * 100}%`;
+
+      document.getElementById(`level${suffix}`).textContent = `${node.waterLevelCm.toFixed(1)} cm`;
+      document.getElementById(`pct${suffix}`).textContent = `${pct}% capacity`;
+
+      const rainLabel = !node.isRaining ? 'Dry' : (node.rainIntensity > 70 ? 'Heavy' : 'Light');
+      document.getElementById(`rain${suffix}`).textContent = `${rainLabel} (${Math.round(node.rainIntensity)}%)`;
+      document.getElementById(`rainSub${suffix}`).textContent = node.isRaining ? 'Rainfall detected' : 'No active rainfall';
+
+      document.getElementById(`batt${suffix}`).textContent = `${Math.round(node.batteryPct)}%`;
+      document.getElementById(`solar${suffix}`).textContent = node.solarCharging ? 'Solar Charging' : 'Battery Backup';
+
+      document.getElementById(`pred15${suffix}`).textContent = `${node.predicted15mCm.toFixed(1)} cm`;
+      document.getElementById(`predStatus${suffix}`).textContent = `Predicted: ${node.predictedStatus}`;
+      document.getElementById(`p5${suffix}`).textContent = node.predicted5mCm.toFixed(1);
+      document.getElementById(`p10${suffix}`).textContent = node.predicted10mCm.toFixed(1);
+      document.getElementById(`p15${suffix}`).textContent = node.predicted15mCm.toFixed(1);
+      document.getElementById(`earlyBadge${suffix}`).style.display = node.earlyWarning ? 'inline-flex' : 'none';
+
+      document.getElementById(`sliderVal${suffix}`).textContent = node.waterLevelCm.toFixed(1);
+      document.getElementById(`sliderRain${suffix}`).textContent = Math.round(node.rainIntensity);
+    }
+
+    function drawChartBase(canvas) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const styles = getComputedStyle(document.documentElement);
+      const gridColor = styles.getPropertyValue('--chart-grid').trim();
+      const labelColor = styles.getPropertyValue('--chart-label').trim();
+      const pad = { top: 20, right: 26, bottom: 28, left: 48 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+      const yFor = (cm) => pad.top + plotH - (cm / config.drainDepthCm) * plotH;
+
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      for (let v = 0; v <= 150; v += 30) {
+        const y = yFor(v);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+        ctx.fillStyle = labelColor; ctx.font = '11px monospace';
+        ctx.fillText(`${v}cm`, 4, y + 4);
+      }
+
+      const drawThresh = (val, color, label) => {
+        const y = yFor(val);
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+        ctx.fillStyle = color; ctx.font = 'bold 10px monospace';
+        ctx.fillText(label, W - pad.right - 56, y - 5);
+        ctx.restore();
+      };
+      drawThresh(config.warningThresholdCm, '#f59e0b', 'WARNING');
+      drawThresh(config.dangerThresholdCm, '#ef4444', 'DANGER');
+      return { ctx, W, H, pad, plotW, plotH, yFor, labelColor };
+    }
+
+    function renderLiveChart() {
+      const canvas = document.getElementById('liveChart');
+      if (!canvas) return;
+      const { ctx, pad, plotW, plotH, yFor, labelColor } = drawChartBase(canvas);
+
+      const drawLive = (node, color, fillRgba) => {
+        const pts = node.history.slice(-20).map(h => h.waterLevelCm);
+        if (pts.length < 1) return;
+        const xFor = (i) => pad.left + (i / Math.max(1, pts.length - 1)) * plotW;
+
+        ctx.save();
+        ctx.beginPath();
+        pts.forEach((v, i) => i === 0 ? ctx.moveTo(xFor(i), yFor(v)) : ctx.lineTo(xFor(i), yFor(v)));
+        ctx.lineTo(xFor(pts.length - 1), pad.top + plotH);
+        ctx.lineTo(xFor(0), pad.top + plotH);
+        ctx.closePath();
+        ctx.fillStyle = fillRgba;
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        pts.forEach((v, i) => i === 0 ? ctx.moveTo(xFor(i), yFor(v)) : ctx.lineTo(xFor(i), yFor(v)));
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        pts.forEach((v, i) => {
+          ctx.beginPath();
+          ctx.arc(xFor(i), yFor(v), i === pts.length - 1 ? 4.5 : 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      };
+
+      ctx.fillStyle = labelColor;
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('-10m', pad.left, pad.top + plotH + 16);
+      ctx.fillText('-5m', pad.left + plotW * 0.48, pad.top + plotH + 16);
+      ctx.fillText('NOW', pad.left + plotW - 22, pad.top + plotH + 16);
+
+      drawLive(appState.nodes.NODE_A, '#22d3ee', 'rgba(34, 211, 238, 0.14)');
+      drawLive(appState.nodes.NODE_B, '#a78bfa', 'rgba(167, 139, 250, 0.12)');
+    }
+
+    function renderPredChart() {
+      const canvas = document.getElementById('predChart');
+      if (!canvas) return;
+      const { ctx, pad, plotW, plotH, yFor, labelColor } = drawChartBase(canvas);
+      const labels = ['NOW', '+5m', '+10m', '+15m'];
+      const xFor = (i) => pad.left + (i / 3) * plotW;
+
+      ctx.fillStyle = labelColor;
+      ctx.font = 'bold 10px monospace';
+      labels.forEach((lb, i) => ctx.fillText(lb, xFor(i) - (i === 3 ? 22 : 10), pad.top + plotH + 16));
+
+      const drawForecast = (node, color, fillRgba) => {
+        const vals = [node.waterLevelCm, node.predicted5mCm, node.predicted10mCm, node.predicted15mCm];
+        // Shaded LSTM confidence band
+        ctx.save();
+        ctx.beginPath();
+        vals.forEach((v, i) => {
+          const yUp = yFor(Math.min(config.drainDepthCm, v + i * 2.4));
+          if (i === 0) ctx.moveTo(xFor(i), yUp); else ctx.lineTo(xFor(i), yUp);
+        });
+        for (let i = 3; i >= 0; i--) {
+          const yDn = yFor(Math.max(0, vals[i] - i * 2.4));
+          ctx.lineTo(xFor(i), yDn);
+        }
+        ctx.closePath();
+        ctx.fillStyle = fillRgba;
+        ctx.fill();
+        ctx.restore();
+
+        // Dashed forecast line
+        ctx.save();
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        vals.forEach((v, i) => i === 0 ? ctx.moveTo(xFor(i), yFor(v)) : ctx.lineTo(xFor(i), yFor(v)));
+        ctx.stroke();
+        ctx.restore();
+
+        // Data points + cm labels
+        ctx.fillStyle = color;
+        ctx.font = 'bold 10px monospace';
+        vals.forEach((v, i) => {
+          const x = xFor(i), y = yFor(v);
+          ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillText(`${v.toFixed(0)}`, x - 8, y - 8);
+        });
+      };
+
+      drawForecast(appState.nodes.NODE_A, '#22d3ee', 'rgba(34, 211, 238, 0.12)');
+      drawForecast(appState.nodes.NODE_B, '#a78bfa', 'rgba(167, 139, 250, 0.12)');
+    }
+
+    function renderTrendGauge() {
+      const nA = appState.nodes.NODE_A, nB = appState.nodes.NODE_B;
+      const peak15 = Math.max(nA.predicted15mCm, nB.predicted15mCm);
+      const rateA = (nA.predicted15mCm - nA.waterLevelCm) / 15;
+      const rateB = (nB.predicted15mCm - nB.waterLevelCm) / 15;
+      const maxRate = Math.abs(rateA) >= Math.abs(rateB) ? rateA : rateB;
+
+      // 0-100 Crypto-style Surge / Risk Index combining predicted level & momentum
+      const levelScore = (peak15 / config.drainDepthCm) * 70;
+      const momentumScore = Math.max(0, Math.min(30, maxRate * 8 + 10));
+      const score = Math.round(Math.max(2, Math.min(100, levelScore + momentumScore)));
+
+      const arcLen = 276.46;
+      const offset = arcLen * (1 - score / 100);
+      const arcEl = document.getElementById('gaugeArc');
+      if (arcEl) arcEl.setAttribute('stroke-dashoffset', offset.toFixed(1));
+
+      // Move knob along semicircle (angle PI -> 0)
+      const angle = Math.PI * (1 - score / 100);
+      const kx = 110 + 88 * Math.cos(angle);
+      const ky = 122 - 88 * Math.sin(angle);
+      const knob = document.getElementById('gaugeKnob');
+      if (knob) { knob.setAttribute('cx', kx.toFixed(1)); knob.setAttribute('cy', ky.toFixed(1)); }
+
+      let sigText = 'STABLE •', sigCol = 'var(--safe)', badgeCls = 'SAFE', badgeLbl = 'LOW RISK';
+      if (score >= 70 || peak15 >= config.dangerThresholdCm) {
+        sigText = 'SURGE ▲▲'; sigCol = 'var(--danger)'; badgeCls = 'DANGER'; badgeLbl = 'CRITICAL TREND';
+      } else if (score >= 45 || maxRate > 0.35 || peak15 >= config.warningThresholdCm) {
+        sigText = 'RISING ▲'; sigCol = 'var(--warning)'; badgeCls = 'WARNING'; badgeLbl = 'BULLISH FLOOD';
+      } else if (maxRate < -0.1) {
+        sigText = 'RECEDING ▼'; sigCol = 'var(--safe)'; badgeCls = 'SAFE'; badgeLbl = 'RECEDING';
+      }
+
+      document.getElementById('gaugeScore').textContent = score;
+      const sigEl = document.getElementById('gaugeSignal');
+      sigEl.textContent = sigText;
+      sigEl.style.color = sigCol;
+      const gb = document.getElementById('gaugeBadge');
+      gb.className = `badge ${badgeCls}`;
+      gb.textContent = badgeLbl;
+
+      document.getElementById('gaugeRate').textContent = `${maxRate >= 0 ? '+' : ''}${maxRate.toFixed(2)} cm/m`;
+      document.getElementById('gaugePeak').textContent = `${peak15.toFixed(1)} cm`;
+      const conf = Math.max(84, Math.min(98.5, 96.4 - Math.abs(maxRate) * 2.1));
+      document.getElementById('gaugeConf').textContent = `${conf.toFixed(1)}%`;
+    }
+
+    function renderChart() {
+      renderLiveChart();
+      renderPredChart();
+      renderTrendGauge();
+    }
+
+    function renderAlerts() {
+      const box = document.getElementById('alertList');
+      if (!appState.alerts.length) {
+        box.innerHTML = '<div style="color:var(--muted); font-size:0.84rem;">No active warnings. System monitoring normally.</div>';
+        return;
+      }
+      box.innerHTML = appState.alerts.map(a => `
+        <div class="alert-item ${a.severity}">
+          <div class="alert-item-head">
+            <span>${a.nodeId} &bull; ${a.type === 'LSTM_PREDICTION' ? 'LSTM Early Warning' : 'Threshold Alert'}</span>
+            <span class="badge ${a.severity}">${a.severity} (${a.ts})</span>
+          </div>
+          <div>${a.message}</div>
+          <div class="alert-action">${a.action}</div>
+        </div>
+      `).join('');
+    }
+
+    function render() {
+      renderNode(appState.nodes.NODE_A, 'A');
+      renderNode(appState.nodes.NODE_B, 'B');
+      renderChart();
+      renderAlerts();
+      document.getElementById('archNodeAPower').textContent =
+        `Solar: ${appState.nodes.NODE_A.solarCharging ? 'Charging' : 'Idle'} • Batt: ${Math.round(appState.nodes.NODE_A.batteryPct)}%`;
+      document.getElementById('archNodeBPower').textContent =
+        `Solar: ${appState.nodes.NODE_B.solarCharging ? 'Charging' : 'Idle'} • Batt: ${Math.round(appState.nodes.NODE_B.batteryPct)}%`;
+      const fwCfg = JSON.parse(localStorage.getItem('mdl_firmware_cfg') || '{}');
+      const wifiName = fwCfg.wifiSsid || 'UTS-Student';
+      document.getElementById('archHubPower').textContent =
+        `Wi-Fi: ${wifiName} • Solar: ${appState.hub.solarCharging ? 'Charging' : 'Idle'} • Batt: ${Math.round(appState.hub.batteryPct)}%`;
+
+      const opBadgeClass = (s) => s === 'Offline' ? 'DANGER' : (s === 'Under Maintenance' ? 'WARNING' : 'SAFE');
+      [['NODE_A', appState.nodes.NODE_A], ['NODE_B', appState.nodes.NODE_B], ['HUB', appState.hub]].forEach(([id, obj]) => {
+        const lbl = document.getElementById(`opStatus${id}`);
+        const pill = document.getElementById(`pillOp${id}`);
+        if (lbl) lbl.textContent = obj.opStatus;
+        if (pill) pill.className = `badge ${opBadgeClass(obj.opStatus)}`;
+      });
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      document.getElementById('btnModeSim').classList.toggle('active', mode === 'SIM');
+      document.getElementById('btnModeLive').classList.toggle('active', mode === 'LIVE');
+      document.getElementById('simBar').style.display = mode === 'SIM' ? 'flex' : 'none';
+      document.getElementById('slidersA').style.display = mode === 'SIM' ? 'grid' : 'none';
+      document.getElementById('slidersB').style.display = mode === 'SIM' ? 'grid' : 'none';
+      if (mode === 'LIVE') pollBackend();
+    }
+
+    function toggleBrowserAlerts() {
+      if ('Notification' in window && Notification.permission !== 'granted') {
+        Notification.requestPermission().then(perm => {
+          browserAlertsEnabled = (perm === 'granted');
+          updateNotifBtn();
+        });
+      } else {
+        browserAlertsEnabled = !browserAlertsEnabled;
+        updateNotifBtn();
+      }
+    }
+
+    function updateNotifBtn() {
+      const btn = document.getElementById('btnNotif');
+      btn.classList.toggle('alert-on', browserAlertsEnabled);
+      btn.textContent = browserAlertsEnabled ? 'Auto-Alerts: ON' : 'Auto-Alerts: OFF';
+    }
+
+    function updateThresholds() {
+      config.warningThresholdCm = Number(document.getElementById('inputWarn').value);
+      config.dangerThresholdCm = Number(document.getElementById('inputDanger').value);
+      document.getElementById('lblWarn').textContent = config.warningThresholdCm;
+      document.getElementById('lblDang').textContent = config.dangerThresholdCm;
+      evaluateNode(appState.nodes.NODE_A);
+      evaluateNode(appState.nodes.NODE_B);
+      render();
+      if (mode === 'LIVE') {
+        fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(config)
+        }).catch(() => {});
+      }
+    }
+
+    function clearAlerts() {
+      appState.alerts = [];
+      acknowledgeBanner();
+      renderAlerts();
+    }
+
+    function exportCsv() {
+      const rows = [['Timestamp', 'Node', 'Type', 'Severity', 'Message']];
+      appState.alerts.forEach(a => rows.push([a.ts, a.nodeId, a.type, a.severity, `"${a.message}"`]));
+      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `MDL_Drainage_Alerts_${Date.now()}.csv`;
+      a.click();
+    }
+
+    function toggleGraphPlay() {
+      graphPlaying = !graphPlaying;
+      document.getElementById('btnGraphPlay').textContent = graphPlaying ? 'Pause' : 'Play';
+    }
+
+    function simulateStormWave() {
+      setMode('SIM');
+      graphPlaying = true;
+      document.getElementById('btnGraphPlay').textContent = 'Pause';
+      document.getElementById('simSpeed').value = '1000';
+      resetTimer();
+      scenario = 'SURGE';
+      // Generate a smooth rising storm wave across both nodes
+      appState.nodes.NODE_A.waterLevelCm = 54;
+      appState.nodes.NODE_A.rainIntensity = 82;
+      appState.nodes.NODE_A.isRaining = true;
+      appState.nodes.NODE_B.waterLevelCm = 62;
+      appState.nodes.NODE_B.rainIntensity = 88;
+      appState.nodes.NODE_B.isRaining = true;
+      stepSimulation();
+    }
+
+    function resetTimer() {
+      clearInterval(timerHandle);
+      clearInterval(countdownHandle);
+      const ms = Number(document.getElementById('simSpeed').value);
+      timerHandle = setInterval(() => {
+        if (!graphPlaying) return;
+        if (mode === 'SIM') stepSimulation();
+        else pollBackend();
+      }, ms);
+      countdownHandle = setInterval(() => {
+        if (!graphPlaying) return;
+        countdownSec = countdownSec > 1 ? countdownSec - 1 : 30;
+        document.getElementById('countdown').textContent = countdownSec;
+      }, 1000);
+    }
+
+    // ------------------------- 3D CONCEPT DIGITAL TWIN -----------------------
+    const cam3d = {
+      yaw: -0.48, pitch: 0.44, zoom: 2.35, tx: 0, ty: 34, tz: 0,
+      tYaw: -0.48, tPitch: 0.44, tZoom: 2.35, tTx: 0, tTy: 34, tTz: 0,
+      animating: false,
+      autoRotate: true, orbitalSweep: false, focus: 'FULL',
+      dragging: false, lx: 0, ly: 0, downX: 0, downY: 0
+    };
+    let hitTargets3D = [];
+    const rainDrops3d = Array.from({ length: 54 }, () => ({
+      side: Math.random() < 0.5 ? -1 : 1,
+      x: (Math.random() - 0.5) * 68,
+      y: Math.random() * 140,
+      z: (Math.random() - 0.5) * 90,
+      speed: 2.2 + Math.random() * 1.8
+    }));
+
+    function cycleEspStatus(id) {
+      const order = ['Active Online', 'Offline', 'Under Maintenance'];
+      const obj = id === 'HUB' ? appState.hub : appState.nodes[id];
+      const nextIdx = (order.indexOf(obj.opStatus) + 1) % order.length;
+      obj.opStatus = order[nextIdx];
+      render();
+    }
+
+    function espStatusColor(opStatus) {
+      if (opStatus === 'Offline') return '#ef4444';
+      if (opStatus === 'Under Maintenance') return '#f59e0b';
+      return '#10b981';
+    }
+
+    function update3DToolbarUI() {
+      document.getElementById('btn3DRotate').classList.toggle('active', cam3d.autoRotate);
+      document.getElementById('btn3DSweep').classList.toggle('active', cam3d.orbitalSweep);
+      ['FULL', 'NODE_A', 'NODE_B', 'HUB', 'TOP'].forEach(k => {
+        const el = document.getElementById(`btnFocus${k}`);
+        if (el) el.classList.toggle('active', cam3d.focus === k);
+      });
+    }
+
+    function toggle3DRotate() {
+      cam3d.autoRotate = !cam3d.autoRotate;
+      if (cam3d.autoRotate) cam3d.orbitalSweep = false;
+      cam3d.animating = false;
+      update3DToolbarUI();
+    }
+    function toggle3DSweep() {
+      cam3d.orbitalSweep = !cam3d.orbitalSweep;
+      if (cam3d.orbitalSweep) cam3d.autoRotate = false;
+      cam3d.animating = false;
+      update3DToolbarUI();
+    }
+    function zoom3D(delta) {
+      cam3d.animating = false;
+      cam3d.zoom = Math.max(0.6, Math.min(5.0, cam3d.zoom + delta));
+    }
+    function focus3D(target) {
+      cam3d.focus = target;
+      cam3d.orbitalSweep = false;
+      cam3d.animating = true;
+      if (target === 'FULL') {
+        cam3d.tYaw = -0.48; cam3d.tPitch = 0.44; cam3d.tZoom = 2.35;
+        cam3d.tTx = 0; cam3d.tTy = 34; cam3d.tTz = 0;
+      } else if (target === 'NODE_A') {
+        cam3d.tYaw = -0.42; cam3d.tPitch = 0.40; cam3d.tZoom = 2.85;
+        cam3d.tTx = 0; cam3d.tTy = 18; cam3d.tTz = -132;
+        cam3d.autoRotate = false;
+      } else if (target === 'NODE_B') {
+        cam3d.tYaw = -0.42; cam3d.tPitch = 0.40; cam3d.tZoom = 2.85;
+        cam3d.tTx = 0; cam3d.tTy = 18; cam3d.tTz = 132;
+        cam3d.autoRotate = false;
+      } else if (target === 'HUB') {
+        cam3d.tYaw = -0.58; cam3d.tPitch = 0.34; cam3d.tZoom = 2.55;
+        cam3d.tTx = 0; cam3d.tTy = 44; cam3d.tTz = 0;
+        cam3d.autoRotate = false;
+      } else if (target === 'CLOUD') {
+        cam3d.focus = 'HUB';
+        cam3d.tYaw = -0.45; cam3d.tPitch = 0.25; cam3d.tZoom = 3.2;
+        cam3d.tTx = 0; cam3d.tTy = 95; cam3d.tTz = 0;
+        cam3d.autoRotate = false;
+      } else if (target === 'TOP') {
+        cam3d.tYaw = -0.15; cam3d.tPitch = 0.96; cam3d.tZoom = 2.05;
+        cam3d.tTx = 0; cam3d.tTy = 0; cam3d.tTz = 0;
+        cam3d.autoRotate = false;
+      }
+      update3DToolbarUI();
+    }
+    function reset3D() {
+      cam3d.orbitalSweep = false;
+      cam3d.autoRotate = true;
+      focus3D('FULL');
+    }
+
+    function toggle3DFullscreen() {
+      const el = document.getElementById('card3dModel');
+      if (!el) return;
+      if (!document.fullscreenElement) {
+        el.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const c = document.getElementById('scene3d');
+      const btn = document.getElementById('btn3DFullscreen');
+      const isFs = Boolean(document.fullscreenElement);
+      if (btn) {
+        btn.classList.toggle('active', isFs);
+        btn.innerHTML = isFs ? '&#x2715; Exit Full Screen' : '&#x26F6; Full Screen';
+      }
+      if (c) {
+        if (isFs) {
+          c.width = Math.max(1200, window.innerWidth - 48);
+          c.height = Math.max(520, window.innerHeight - 165);
+        } else {
+          c.width = 1200;
+          c.height = 440;
+        }
+      }
+    });
+
+    function init3DControls() {
+      const c = document.getElementById('scene3d');
+      if (!c) return;
+      c.addEventListener('pointerdown', e => {
+        cam3d.dragging = true;
+        cam3d.lx = e.clientX; cam3d.ly = e.clientY;
+        cam3d.downX = e.clientX; cam3d.downY = e.clientY;
+      });
+      window.addEventListener('pointerup', e => {
+        if (!cam3d.dragging) return;
+        cam3d.dragging = false;
+        const moved = Math.hypot(e.clientX - cam3d.downX, e.clientY - cam3d.downY);
+        if (moved < 6 && e.target === c) {
+          // Click on a 3D part -> zoom & focus on that part!
+          const rect = c.getBoundingClientRect();
+          const cx = ((e.clientX - rect.left) / rect.width) * c.width;
+          const cy = ((e.clientY - rect.top) / rect.height) * c.height;
+          let best = null, bestDist = Infinity;
+          hitTargets3D.forEach(h => {
+            const d = Math.hypot(cx - h.x, cy - h.y);
+            if (d < h.r && d < bestDist) { best = h; bestDist = d; }
+          });
+          if (best) focus3D(best.target);
+        }
+      });
+      window.addEventListener('pointermove', e => {
+        if (!cam3d.dragging) return;
+        const moved = Math.hypot(e.clientX - cam3d.downX, e.clientY - cam3d.downY);
+        if (moved >= 6) {
+          cam3d.autoRotate = false; cam3d.orbitalSweep = false; cam3d.animating = false;
+          update3DToolbarUI();
+        }
+        cam3d.yaw += (e.clientX - cam3d.lx) * 0.008;
+        cam3d.pitch = Math.max(0.12, Math.min(1.35, cam3d.pitch + (e.clientY - cam3d.ly) * 0.007));
+        cam3d.lx = e.clientX; cam3d.ly = e.clientY;
+      });
+      c.addEventListener('wheel', e => {
+        e.preventDefault();
+        cam3d.animating = false;
+        cam3d.zoom = Math.max(0.65, Math.min(2.4, cam3d.zoom - e.deltaY * 0.0008));
+      }, { passive: false });
+    }
+
+    function project3D(x, y, z, W, H) {
+      const rx = x - cam3d.tx, ry = y - cam3d.ty, rz = z - cam3d.tz;
+      const cy = Math.cos(cam3d.yaw), sy = Math.sin(cam3d.yaw);
+      const cp = Math.cos(cam3d.pitch), sp = Math.sin(cam3d.pitch);
+      const x1 = rx * cy - rz * sy;
+      const z1 = rx * sy + rz * cy;
+      const y2 = ry * cp + z1 * sp;
+      const z2 = z1 * cp - ry * sp;
+      const dist = 700;
+      const scale = cam3d.zoom * (dist / Math.max(140, dist + z2));
+      return { x: W / 2 + x1 * scale, y: H * 0.56 - y2 * scale, z: z2, s: scale };
+    }
+
+    function render3DScene(nowMs) {
+      const c = document.getElementById('scene3d');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (cam3d.animating) {
+        cam3d.yaw += (cam3d.tYaw - cam3d.yaw) * 0.12;
+        cam3d.pitch += (cam3d.tPitch - cam3d.pitch) * 0.12;
+        cam3d.zoom += (cam3d.tZoom - cam3d.zoom) * 0.12;
+        cam3d.tx += (cam3d.tTx - cam3d.tx) * 0.12;
+        cam3d.ty += (cam3d.tTy - cam3d.ty) * 0.12;
+        cam3d.tz += (cam3d.tTz - cam3d.tz) * 0.12;
+        if (Math.abs(cam3d.tZoom - cam3d.zoom) < 0.005 && Math.abs(cam3d.tTx - cam3d.tx) < 0.5) {
+          cam3d.animating = false;
+        }
+      } else if (cam3d.autoRotate && !cam3d.dragging) {
+        cam3d.yaw += 0.0032;
+      } else if (cam3d.orbitalSweep && !cam3d.dragging) {
+        cam3d.yaw += 0.006;
+        cam3d.pitch = 0.52 + Math.sin(nowMs * 0.0009) * 0.28;
+      }
+
+      const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+      const t = nowMs * 0.001;
+      const faces = [];
+
+      function addQuad3D(p0, p1, p2, p3, col, strokeCol) {
+        const pts = [p0, p1, p2, p3].map(p => project3D(p[0], p[1], p[2], W, H));
+        const depth = pts.reduce((s, p) => s + p.z, 0) / 4;
+        faces.push({ pts, col, depth, strokeCol });
+      }
+
+      function addBox(cx, cy, cz, w, h, d, colTop, colSide, colFront) {
+        const hw = w / 2, hh = h / 2, hd = d / 2;
+        const v = [
+          [cx - hw, cy - hh, cz - hd], [cx + hw, cy - hh, cz - hd],
+          [cx + hw, cy + hh, cz - hd], [cx - hw, cy + hh, cz - hd],
+          [cx - hw, cy - hh, cz + hd], [cx + hw, cy - hh, cz + hd],
+          [cx + hw, cy + hh, cz + hd], [cx - hw, cy + hh, cz + hd]
+        ];
+        addQuad3D(v[3], v[2], v[6], v[7], colTop);
+        addQuad3D(v[4], v[5], v[6], v[7], colFront);
+        addQuad3D(v[0], v[1], v[2], v[3], colFront);
+        addQuad3D(v[1], v[5], v[6], v[2], colSide);
+        addQuad3D(v[0], v[4], v[7], v[3], colSide);
+      }
+
+      // 1. TWO GROUND-LEVEL TRAPEZOIDAL DRAINS AT THE SIDES OF THE OFFICE (Left z=-142, Right z=+142)
+      //    Proportions & details matched to photo: narrow deep concrete V-channel, weathered lower walls,
+      //    segmented concrete walkways, grass verge + asphalt road, and rusty cross-pipe with blue valve.
+      const drainAZ = -142, drainBZ = 142;
+      const drainLen = 178;
+      const xMin = -drainLen / 2, xMax = drainLen / 2;
+      const botHalf = 9, topHalf = 22, depthY = 38; // Narrow, steep trapezoidal drain sunk into ground
+      const cWalk = isDark ? '#788596' : '#cbd5e1';
+      const cSlopeTop = isDark ? '#64748b' : '#94a3b8';
+      const cSlopeWet = isDark ? '#334155' : '#64748b'; // Weathered dark lower concrete
+      const cBed = isDark ? '#1e293b' : '#475569';
+      const cGrass = isDark ? '#166534' : '#4ade80';
+      const cRoad = isDark ? '#1e293b' : '#94a3b8';
+
+      function buildSideDrain(dz, node, poleDir) {
+        const midY = -depthY * 0.48;
+        const midHalf = botHalf + (topHalf - botHalf) * 0.52;
+
+        // Narrow flat concrete bed
+        addQuad3D([xMin, -depthY, dz - botHalf], [xMax, -depthY, dz - botHalf], [xMax, -depthY, dz + botHalf], [xMin, -depthY, dz + botHalf], cBed);
+        // Lower weathered concrete sloped walls
+        addQuad3D([xMin, midY, dz - midHalf], [xMin, -depthY, dz - botHalf], [xMax, -depthY, dz - botHalf], [xMax, midY, dz - midHalf], cSlopeWet);
+        addQuad3D([xMin, -depthY, dz + botHalf], [xMin, midY, dz + midHalf], [xMax, midY, dz + midHalf], [xMax, -depthY, dz + botHalf], cSlopeWet);
+        // Upper concrete sloped walls
+        addQuad3D([xMin, 0, dz - topHalf], [xMin, midY, dz - midHalf], [xMax, midY, dz - midHalf], [xMax, 0, dz - topHalf], cSlopeTop);
+        addQuad3D([xMin, midY, dz + midHalf], [xMin, 0, dz + topHalf], [xMax, 0, dz + topHalf], [xMax, midY, dz + midHalf], cSlopeTop);
+
+        // Segmented concrete walkways along both sides (with slab joints)
+        for (let sx = xMin; sx < xMax; sx += 44.5) {
+          const sx2 = Math.min(xMax, sx + 44.5);
+          addQuad3D([sx, 0, dz - topHalf - 26], [sx2, 0, dz - topHalf - 26], [sx2, 0, dz - topHalf], [sx, 0, dz - topHalf], cWalk, 'rgba(15,23,42,0.45)');
+          addQuad3D([sx, 0, dz + topHalf], [sx2, 0, dz + topHalf], [sx2, 0, dz + topHalf + 26], [sx, 0, dz + topHalf + 26], cWalk, 'rgba(15,23,42,0.45)');
+        }
+        // Grass verge & roadside asphalt strip on outer side of the drain
+        const outDir = -poleDir;
+        const gZ1 = dz + outDir * (topHalf + 26);
+        const gZ2 = dz + outDir * (topHalf + 42);
+        const rZ2 = dz + outDir * (topHalf + 60);
+        addQuad3D([xMin, 0, Math.min(gZ1, gZ2)], [xMax, 0, Math.min(gZ1, gZ2)], [xMax, 0, Math.max(gZ1, gZ2)], [xMin, 0, Math.max(gZ1, gZ2)], cGrass);
+        addQuad3D([xMin, 0, Math.min(gZ2, rZ2)], [xMax, 0, Math.min(gZ2, rZ2)], [xMax, 0, Math.max(gZ2, rZ2)], [xMin, 0, Math.max(gZ2, rZ2)], cRoad);
+
+        // Rusty cross-pipe embedded between upper-middle concrete walls + small blue water meter valve
+        addBox(-28, -11, dz, 7, 7, topHalf * 2 - 4, '#9a4d2c', '#7c2d12', '#853c1f');
+        addBox(-28, -5, dz + 2, 2.5, 4, 2.5, '#b45309', '#78350f', '#92400e'); // Brass neck
+        addBox(-28, -1, dz + 2, 5, 6, 5, '#60a5fa', '#2563eb', '#3b82f6');    // Light-blue meter cap
+
+        // Live 3D Trapezoidal Water Volume inside ground drain (from y=-depthY up to y=0)
+        const ratio = Math.max(0.08, Math.min(1, node.waterLevelCm / config.drainDepthCm));
+        const wy = -depthY + ratio * (depthY - 3);
+        const wHalf = botHalf + (topHalf - botHalf) * ((wy + depthY) / depthY);
+        const wCol = node.status === 'DANGER'
+          ? 'rgba(239, 68, 68, 0.84)'
+          : node.status === 'WARNING'
+          ? 'rgba(245, 158, 11, 0.84)'
+          : 'rgba(56, 189, 248, 0.72)';
+        const wFront = node.status === 'DANGER'
+          ? 'rgba(185, 28, 28, 0.85)'
+          : node.status === 'WARNING'
+          ? 'rgba(180, 83, 9, 0.85)'
+          : 'rgba(2, 132, 199, 0.78)';
+        addQuad3D([xMin + 2, wy, dz - wHalf], [xMax - 2, wy, dz - wHalf], [xMax - 2, wy, dz + wHalf], [xMin + 2, wy, dz + wHalf], wCol);
+        addQuad3D([xMax - 2, -depthY, dz - botHalf], [xMax - 2, -depthY, dz + botHalf], [xMax - 2, wy, dz + wHalf], [xMax - 2, wy, dz - wHalf], wFront);
+        addQuad3D([xMin + 2, -depthY, dz - botHalf], [xMin + 2, -depthY, dz + botHalf], [xMin + 2, wy, dz + wHalf], [xMin + 2, wy, dz - wHalf], wFront);
+
+        // Crossbeam Gantry Frame (Galvanized Steel) bolted to both drain edges (matches installation diagram)
+        const legZ1 = dz - topHalf - 4;
+        const legZ2 = dz + topHalf + 4;
+        const beamX = 10;
+        const ledCol = espStatusColor(node.opStatus);
+        // Base plates on concrete edges
+        addBox(beamX, 1.5, legZ1, 10, 3, 10, '#64748b', '#475569', '#475569');
+        addBox(beamX, 1.5, legZ2, 10, 3, 10, '#64748b', '#475569', '#475569');
+        // Left & right vertical steel legs
+        addBox(beamX, 14, legZ1, 4, 26, 4, '#cbd5e1', '#64748b', '#94a3b8');
+        addBox(beamX, 14, legZ2, 4, 26, 4, '#cbd5e1', '#64748b', '#94a3b8');
+        // Horizontal crossbeam spanning across the drain
+        addBox(beamX, 27, dz, 5, 5, topHalf * 2 + 12, '#cbd5e1', '#64748b', '#94a3b8');
+
+        // Center Weatherproof Enclosure (ESP32-S3 + Battery + Solar Charger)
+        addBox(beamX, 29, dz, 14, 16, 16, '#e2e8f0', '#94a3b8', '#cbd5e1');
+        addBox(beamX - 7.5, 33, dz, 2, 4, 4, ledCol, ledCol, ledCol); // Status LED on front face
+
+        // Ultrasonic Sensor mounted directly underneath the enclosure
+        addBox(beamX, 18, dz, 8, 7, 8, '#1e293b', '#0f172a', '#0f172a');
+
+        // Solar Panel mounted on top of the enclosure
+        addBox(beamX, 42, dz, 20, 3, 28, '#1d4ed8', '#94a3b8', '#cbd5e1');
+
+        // Side-arm holding Wireless Antenna + Rain Sensor plate
+        const armZ = dz + poleDir * 16;
+        addBox(beamX, 32, (dz + armZ) / 2, 2.5, 2.5, 16, '#94a3b8', '#475569', '#64748b');
+        addBox(beamX, 40, armZ - poleDir * 3, 2, 14, 2, '#0f172a', '#0f172a', '#0f172a'); // Upright antenna
+        addBox(beamX, 34, armZ + poleDir * 4, 9, 2, 10, '#1e293b', '#0f172a', '#334155'); // Rain sensor plate
+      }
+
+      const showDrainA = (cam3d.focus === 'FULL' || cam3d.focus === 'TOP' || cam3d.focus === 'NODE_A');
+      const showDrainB = (cam3d.focus === 'FULL' || cam3d.focus === 'TOP' || cam3d.focus === 'NODE_B');
+      const showOffice = (cam3d.focus === 'FULL' || cam3d.focus === 'TOP' || cam3d.focus === 'HUB');
+
+      if (showDrainA) buildSideDrain(drainAZ, appState.nodes.NODE_A, 1);
+      if (showDrainB) buildSideDrain(drainBZ, appState.nodes.NODE_B, -1);
+
+      // 2. MODERN MODULAR OFFICE IN CENTER (x = 0, z = 0, front -X & back +X completely clear!)
+      const ox = 0, oz = 0;
+      const cloudY = 122 + Math.sin(t * 2) * 4;
+      if (showOffice) {
+        const grassCol = isDark ? '#14532d' : '#4ade80';
+        addQuad3D([ox - 78, 0, oz - 102], [ox + 78, 0, oz - 102], [ox + 78, 0, oz + 102], [ox - 78, 0, oz + 102], grassCol);
+        addBox(ox, 2, oz, 64, 4, 180, '#334155', '#1e293b', '#1e293b');
+
+        addBox(ox, 22, oz - 60, 60, 36, 54, '#cbd5e1', '#94a3b8', '#e2e8f0');
+        addBox(ox, 22, oz + 60, 60, 36, 54, '#cbd5e1', '#94a3b8', '#e2e8f0');
+        addBox(ox + 6, 22, oz, 46, 36, 66, '#cbd5e1', '#94a3b8', '#e2e8f0');
+
+        [-20, 0, 20].forEach(wz => {
+          addBox(ox - 17.5, 21, oz + wz, 2, 28, 16, 'rgba(56,189,248,0.45)', 'rgba(14,165,233,0.45)', 'rgba(125,211,252,0.5)');
+          addBox(ox - 18, 21, oz + wz - 8, 2.5, 30, 1.5, '#1e293b', '#0f172a', '#1e293b');
+        });
+        addBox(ox - 23, 8, oz - 15, 9, 8, 9, '#fb923c', '#ea580c', '#f97316');
+        addBox(ox - 23, 7, oz - 5, 8, 7, 8, '#fb923c', '#ea580c', '#f97316');
+
+        addBox(ox - 29, 22, oz - 87, 4, 38, 4, '#334155', '#1e293b', '#1e293b');
+        addBox(ox - 29, 22, oz + 87, 4, 38, 4, '#334155', '#1e293b', '#1e293b');
+        addBox(ox - 29, 22, oz - 33, 3, 38, 3, '#334155', '#1e293b', '#1e293b');
+        addBox(ox - 29, 22, oz + 33, 3, 38, 3, '#334155', '#1e293b', '#1e293b');
+        addBox(ox, 42, oz, 68, 5, 184, '#475569', '#1e293b', '#334155');
+
+        // Main Hub (ESP32-S3 #3) + Status LED + Solar Panel on Office Roof + Cloud Server above
+        const hubLed = espStatusColor(appState.hub.opStatus);
+        addBox(ox, 51, oz, 14, 12, 12, '#06b6d4', '#0e7490', '#0891b2');
+        addBox(ox, 58, oz, 6, 4, 6, hubLed, hubLed, hubLed);
+        addBox(ox, 62, oz, 24, 3, 18, '#1d4ed8', '#1e3a8a', '#1e40af');
+        addBox(ox, cloudY, oz, 44, 22, 26, '#a78bfa', '#6d28d9', '#7c3aed');
+      }
+
+      // Painter's algorithm sort (back to front)
+      faces.sort((a, b) => b.depth - a.depth);
+      faces.forEach(f => {
+        ctx.beginPath();
+        f.pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fillStyle = f.col;
+        ctx.fill();
+        ctx.strokeStyle = f.strokeCol || (isDark ? 'rgba(15,23,42,0.35)' : 'rgba(100,116,139,0.28)');
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      });
+
+      // Animated ESP-NOW Wireless Pulses (Drain A & Drain B -> Central Office Main Hub) & Wi-Fi (Hub -> Cloud)
+      function drawPulseArc(x1, y1, z1, x2, y2, z2, color, phaseOffset) {
+        const p1 = project3D(x1, y1, z1, W, H);
+        const p2 = project3D(x2, y2, z2, W, H);
+        const mid = project3D((x1 + x2) / 2, Math.max(y1, y2) + 28, (z1 + z2) / 2, W, H);
+
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.quadraticCurveTo(mid.x, mid.y, p2.x, p2.y);
+        ctx.stroke();
+
+        const u = (t * 0.55 + phaseOffset) % 1;
+        const bx = (1 - u) * (1 - u) * p1.x + 2 * (1 - u) * u * mid.x + u * u * p2.x;
+        const by = (1 - u) * (1 - u) * p1.y + 2 * (1 - u) * u * mid.y + u * u * p2.y;
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const hubActive = appState.hub.opStatus === 'Active Online';
+      if (showDrainA && showOffice && appState.nodes.NODE_A.opStatus === 'Active Online' && hubActive) {
+        drawPulseArc(10, 46, drainAZ + 13, ox, 51, oz, '#22d3ee', 0);
+      }
+      if (showDrainB && showOffice && appState.nodes.NODE_B.opStatus === 'Active Online' && hubActive) {
+        drawPulseArc(10, 46, drainBZ - 13, ox, 51, oz, '#22d3ee', 0.5);
+      }
+      if (showOffice && hubActive) {
+        drawPulseArc(ox, 62, oz, ox, cloudY - 11, oz, '#a78bfa', 0.25);
+      }
+
+      // Animated Ultrasonic Sonar Waves under each visible sensor (when Active Online)
+      [[drainAZ, appState.nodes.NODE_A, showDrainA], [drainBZ, appState.nodes.NODE_B, showDrainB]].forEach(([dz, n, vis]) => {
+        if (!vis || n.opStatus !== 'Active Online') return;
+        const u = (t * 1.4) % 1;
+        const wy = 14 - u * 30;
+        const p = project3D(10, wy, dz, W, H);
+        ctx.save();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${1 - u})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 5 + u * 10, 2 + u * 3.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 3D Rain Particles if raining
+      rainDrops3d.forEach(d => {
+        const vis = d.side < 0 ? showDrainA : showDrainB;
+        const node = d.side < 0 ? appState.nodes.NODE_A : appState.nodes.NODE_B;
+        if (!vis || !node.isRaining) return;
+        d.y -= d.speed;
+        if (d.y < -15) d.y = 120;
+        const dz = d.side < 0 ? drainAZ : drainBZ;
+        const p1 = project3D(d.z, d.y, dz + d.x * 0.6, W, H);
+        const p2 = project3D(d.z, d.y - 8, dz + d.x * 0.6, W, H);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      });
+
+      // 3D Labels, ESP Status Pills & Click Hitboxes
+      const lblCol = isDark ? '#e2f1ff' : '#0b2239';
+      const drawTag = (x, y, z, text, subText, subCol) => {
+        const p = project3D(x, y, z, W, H);
+        ctx.fillStyle = lblCol;
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(text, p.x, p.y);
+        if (subText) {
+          ctx.fillStyle = subCol;
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(subText, p.x, p.y + 13);
+        }
+        return p;
+      };
+      hitTargets3D = [];
+      if (showDrainA) {
+        const pNodeA = drawTag(10, 62, drainAZ, `DRAIN A / NODE A (${appState.nodes.NODE_A.waterLevelCm.toFixed(0)}cm)`, `[${appState.nodes.NODE_A.opStatus.toUpperCase()}]`, espStatusColor(appState.nodes.NODE_A.opStatus));
+        const pDrainACenter = project3D(0, 10, drainAZ, W, H);
+        hitTargets3D.push({ target: 'NODE_A', x: pNodeA.x, y: pNodeA.y, r: 70 }, { target: 'NODE_A', x: pDrainACenter.x, y: pDrainACenter.y, r: 95 });
+      }
+      if (showDrainB) {
+        const pNodeB = drawTag(10, 62, drainBZ, `DRAIN B / NODE B (${appState.nodes.NODE_B.waterLevelCm.toFixed(0)}cm)`, `[${appState.nodes.NODE_B.opStatus.toUpperCase()}]`, espStatusColor(appState.nodes.NODE_B.opStatus));
+        const pDrainBCenter = project3D(0, 10, drainBZ, W, H);
+        hitTargets3D.push({ target: 'NODE_B', x: pNodeB.x, y: pNodeB.y, r: 70 }, { target: 'NODE_B', x: pDrainBCenter.x, y: pDrainBCenter.y, r: 95 });
+      }
+      if (showOffice) {
+        const pHub = drawTag(ox - 54, 10, oz, 'MDL OFFICE + MAIN HUB', `[${appState.hub.opStatus.toUpperCase()}]`, espStatusColor(appState.hub.opStatus));
+        const pCloud = drawTag(ox, cloudY + 20, oz, 'CLOUD + LSTM');
+        const pOfficeCenter = project3D(ox, 28, oz, W, H);
+        hitTargets3D.push({ target: 'HUB', x: pHub.x, y: pHub.y, r: 70 }, { target: 'HUB', x: pOfficeCenter.x, y: pOfficeCenter.y, r: 100 }, { target: 'CLOUD', x: pCloud.x, y: pCloud.y, r: 45 });
+      }
+    }
+
+    function animate3D(now) {
+      render3DScene(now);
+      requestAnimationFrame(animate3D);
+    }
+
+    applyTheme(localStorage.getItem('mdl_theme') || 'dark');
+    init3DControls();
+    requestAnimationFrame(animate3D);
+    render();
+    resetTimer();
+  </script>
+</body>
+</html>

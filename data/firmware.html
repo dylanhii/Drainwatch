@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Firmware &amp; Wi-Fi Page &mdash; MDL DrainWatch (3&times; ESP32-S3)</title>
+  <style>
+    :root {
+      --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+      --radius: 16px;
+    }
+    [data-theme="dark"] {
+      --bg: #040d1a;
+      --surface: rgba(10, 25, 47, 0.88);
+      --surface-alt: rgba(15, 36, 66, 0.78);
+      --code-bg: #030a16;
+      --border: rgba(56, 189, 248, 0.24);
+      --border-strong: rgba(34, 211, 238, 0.5);
+      --text: #e2f1ff;
+      --muted: #7da2c8;
+      --primary: #22d3ee;
+      --safe: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    [data-theme="light"] {
+      --bg: #eaf5fc;
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-alt: rgba(240, 249, 255, 0.95);
+      --code-bg: #f8fafc;
+      --border: rgba(14, 165, 233, 0.24);
+      --border-strong: rgba(2, 132, 199, 0.5);
+      --text: #0b2239;
+      --muted: #4b6b88;
+      --primary: #0284c7;
+      --safe: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 24px;
+    }
+    .page-wrap { max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+    .code-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .code-header h1 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.01em; }
+    .code-header p { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.18s;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn.upload {
+      background: linear-gradient(135deg, #06b6d4, #10b981);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+    }
+    .btn.upload:hover { filter: brightness(1.08); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wifi-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0 4px;
+    }
+    .wifi-pill {
+      display: inline-flex;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--text);
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+    .wifi-pill span:first-child { background: #fff; color: #0f172a; padding: 4px 14px; }
+    .wifi-pill span:last-child { background: #0f172a; color: #fff; padding: 4px 14px; }
+
+    .field-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field-box label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+    .field-box input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      width: 100%;
+    }
+    .field-box input.token-text { color: var(--primary); font-size: 0.76rem; }
+    .tg-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tg-actions .btn { flex: 1; justify-content: center; font-size: 0.76rem; padding: 7px 10px; }
+    .sync-status {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--safe);
+      text-align: center;
+      margin-top: auto;
+    }
+
+    .editor-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sketch-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: rgba(34, 211, 238, 0.12);
+    }
+    textarea#codeEditor {
+      width: 100%;
+      min-height: 460px;
+      flex: 1;
+      background: var(--code-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+    .editor-footer {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      padding-top: 2px;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <header class="code-header">
+      <div>
+        <h1>Code: Firmware &amp; Wi-Fi Page</h1>
+        <p>Edit Wi-Fi credentials, Telegram Bot Token, or ESP32-S3 sketch and click <strong>Upload to ESP32 Sim</strong></p>
+      </div>
+      <div class="header-actions">
+        <a class="btn" href="../index.html">&larr; Back to Dashboard</a>
+        <button id="btnTheme" class="btn" onclick="toggleTheme()">Light Mode</button>
+        <button class="btn" onclick="copyCode()">Copy Code</button>
+        <button class="btn" onclick="resetSketch()">Reset</button>
+        <button class="btn" onclick="downloadIno()">Download .ino</button>
+        <button class="btn upload" onclick="uploadToSim()">Upload to ESP32 Sim</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <section class="card">
+        <div class="wifi-hero">
+          <svg width="64" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+            <line x1="12" y1="20" x2="12.01" y2="20"/>
+          </svg>
+          <div class="wifi-pill"><span>Wi</span><span>Fi</span></div>
+        </div>
+
+        <div class="field-box">
+          <label>Username (WI-FI SSID):</label>
+          <input id="inpSsid" type="text" value="UTS-Student" oninput="syncInputsToCode()" />
+        </div>
+
+        <div class="field-box">
+          <label>Password:</label>
+          <input id="inpPass" type="text" value="student1234" oninput="syncInputsToCode()" />
+        </div>
+
+        <div class="field-box">
+          <label>Telegram Bot Token:</label>
+          <input id="inpToken" class="token-text" type="text" value="9134406278:AAHvIxnEpzrXejWLxg3GIutZDlXATGVi8Dw" oninput="syncInputsToCode()" />
+        </div>
+
+        <div class="field-box">
+          <label>Telegram Chat ID (Live Bot Alerts):</label>
+          <input id="inpChatId" type="text" placeholder="Auto-detect or paste Chat ID" oninput="syncInputsToCode()" />
+        </div>
+
+        <div class="tg-actions">
+          <button class="btn" onclick="autoDetectChatId()">Auto-Detect Chat ID</button>
+          <button class="btn" onclick="testTelegramAlert()">Test Telegram Alert</button>
+        </div>
+
+        <div id="syncStatus" class="sync-status">Synced Wi-Fi: UTS-Student (Click Upload to flash)</div>
+      </section>
+
+      <section class="card">
+        <div class="editor-top">
+          <div class="sketch-tabs">
+            <button id="tabBASE" class="tab-btn active" onclick="selectSketch('BASE')">&lt;/&gt; ESPBase.ino (Hub)</button>
+            <button id="tabNODE_A" class="tab-btn" onclick="selectSketch('NODE_A')">&lt;/&gt; ESPNodeA.ino</button>
+            <button id="tabNODE_B" class="tab-btn" onclick="selectSketch('NODE_B')">&lt;/&gt; ESPNodeB.ino</button>
+          </div>
+          <span class="tab-btn" style="cursor:default;">Editable Sketch</span>
+        </div>
+
+        <textarea id="codeEditor" spellcheck="false"></textarea>
+        <div id="editorFooter" class="editor-footer">Ready &mdash; modify code &amp; press Upload to ESP32 Sim to apply live.</div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('mdl_theme', theme);
+      document.getElementById('btnTheme').textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+    }
+    function toggleTheme() {
+      applyTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark');
+    }
+    applyTheme(localStorage.getItem('mdl_theme') || 'dark');
+
+    const DEFAULT_TOKEN = '9134406278:AAHvIxnEpzrXejWLxg3GIutZDlXATGVi8Dw';
+    let currentSketch = 'BASE';
+
+    function buildBaseTemplate(ssid, pass, token, chatId) {
+      return `/*
+ * MDL DrainWatch - Main Hub (ESP32-S3 #3)
+ * Receives ESP-NOW from Node A & Node B -> Forwards to Cloud + Telegram Alerts
+ */
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <esp_now.h>
+#include <HTTPClient.h>
+
+// 1. WI-FI & TELEGRAM SETTINGS (Edit on left & click "Upload to ESP32 Sim")
+const char* WIFI_SSID     = "${ssid}";
+const char* WIFI_PASSWORD = "${pass}";
+const char* BACKEND_URL   = "http://192.168.1.100:3000/api/telemetry";
+
+#define BOT_TOKEN           "${token}"
+#define CHAT_ID             "${chatId}"
+#define WARN_THRESHOLD_CM   75.0f
+#define DANGER_THRESHOLD_CM 110.0f
+
+// 2. ESP32-S3 HUB PINS
+#define PIN_HUB_BATT_ADC    8
+#define PIN_HUB_SOLAR_ADC   9
+#define PIN_STATUS_LED      2
+
+void sendTelegramAlert(const String &msg) {
+  if (WiFi.status() != WL_CONNECTED || strlen(CHAT_ID) == 0) return;
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient https;
+  String url = "https://api.telegram.org/bot" + String(BOT_TOKEN) + "/sendMessage";
+  if (https.begin(client, url)) {
+    https.addHeader("Content-Type", "application/json");
+    String body = "{\\"chat_id\\":\\"" + String(CHAT_ID) + "\\",\\"text\\":\\"" + msg + "\\"}";
+    https.POST(body);
+    https.end();
+  }
+}`;
+    }
+
+    function buildNodeTemplate(nodeNum, name, loc) {
+      return `/*
+ * MDL DrainWatch - ${name} (${loc}) - ESP32-S3 #${nodeNum}
+ * Ultrasonic Water Level + Rain Sensor -> ESP-NOW -> Main Hub (30s Cycle)
+ */
+#include <WiFi.h>
+#include <esp_now.h>
+#include <esp_wifi.h>
+
+#define NODE_ID             ${nodeNum}
+#define NODE_NAME           "${name}"
+#define SAMPLE_INTERVAL_MS  30000UL
+#define DRAIN_TOTAL_DEPTH_CM 150.0f
+
+uint8_t MAIN_HUB_MAC[] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0x01};
+
+// ESP32-S3 SAFE GPIO PINS
+#define PIN_TRIG            4
+#define PIN_ECHO            5
+#define PIN_RAIN_ANALOG     6
+#define PIN_RAIN_DIGITAL    7
+#define PIN_BATT_ADC        8
+#define PIN_SOLAR_ADC       9`;
+    }
+
+    function loadSavedSettings() {
+      const saved = JSON.parse(localStorage.getItem('mdl_firmware_cfg') || '{}');
+      document.getElementById('inpSsid').value = saved.wifiSsid || 'UTS-Student';
+      document.getElementById('inpPass').value = saved.wifiPassword || 'student1234';
+      document.getElementById('inpToken').value = saved.telegramToken || DEFAULT_TOKEN;
+      document.getElementById('inpChatId').value = saved.telegramChatId || '';
+    }
+
+    function syncInputsToCode() {
+      const ssid = document.getElementById('inpSsid').value;
+      const pass = document.getElementById('inpPass').value;
+      const token = document.getElementById('inpToken').value;
+      const chatId = document.getElementById('inpChatId').value;
+
+      document.getElementById('syncStatus').textContent = `Synced Wi-Fi: ${ssid || '(empty)'} (Click Upload to flash)`;
+      if (currentSketch === 'BASE') {
+        document.getElementById('codeEditor').value = buildBaseTemplate(ssid, pass, token, chatId);
+      } else if (currentSketch === 'NODE_A') {
+        document.getElementById('codeEditor').value = buildNodeTemplate(1, 'NODE_A', 'Drainage Location A');
+      } else {
+        document.getElementById('codeEditor').value = buildNodeTemplate(2, 'NODE_B', 'Drainage Location B');
+      }
+    }
+
+    function selectSketch(which) {
+      currentSketch = which;
+      ['BASE', 'NODE_A', 'NODE_B'].forEach(k => {
+        document.getElementById(`tab${k}`).classList.toggle('active', k === which);
+      });
+      syncInputsToCode();
+    }
+
+    function uploadToSim() {
+      const cfg = {
+        wifiSsid: document.getElementById('inpSsid').value.trim(),
+        wifiPassword: document.getElementById('inpPass').value,
+        telegramToken: document.getElementById('inpToken').value.trim(),
+        telegramChatId: document.getElementById('inpChatId').value.trim()
+      };
+      localStorage.setItem('mdl_firmware_cfg', JSON.stringify(cfg));
+      fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfg)
+      }).catch(() => {});
+
+      document.getElementById('syncStatus').textContent = `Uploaded & Synced Wi-Fi: ${cfg.wifiSsid} + Telegram Bot!`;
+      document.getElementById('editorFooter').textContent = `Uploaded ${currentSketch} config live to Dashboard & ESP32 Sim at ${new Date().toLocaleTimeString()}.`;
+    }
+
+    function resetSketch() {
+      document.getElementById('inpSsid').value = 'UTS-Student';
+      document.getElementById('inpPass').value = 'student1234';
+      document.getElementById('inpToken').value = DEFAULT_TOKEN;
+      syncInputsToCode();
+      document.getElementById('editorFooter').textContent = 'Sketch reset to default configuration.';
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(document.getElementById('codeEditor').value);
+      document.getElementById('editorFooter').textContent = 'Code copied to clipboard.';
+    }
+
+    function downloadIno() {
+      const nameMap = { BASE: 'ESPBase.ino', NODE_A: 'ESPNodeA.ino', NODE_B: 'ESPNodeB.ino' };
+      const blob = new Blob([document.getElementById('codeEditor').value], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = nameMap[currentSketch];
+      a.click();
+    }
+
+    async function autoDetectChatId() {
+      const token = document.getElementById('inpToken').value.trim();
+      const footer = document.getElementById('editorFooter');
+      if (!token) { footer.textContent = 'Enter Telegram Bot Token first.'; return; }
+      footer.textContent = 'Checking Telegram getUpdates for your Chat ID...';
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates`);
+        const data = await res.json();
+        if (data.ok && data.result && data.result.length > 0) {
+          const last = data.result[data.result.length - 1];
+          const cid = last.message?.chat?.id || last.channel_post?.chat?.id;
+          if (cid) {
+            document.getElementById('inpChatId').value = String(cid);
+            syncInputsToCode();
+            uploadToSim();
+            footer.textContent = `Detected Chat ID ${cid} and saved!`;
+            return;
+          }
+        }
+        footer.textContent = 'No messages found yet. Open your bot in Telegram, send /start, then click Auto-Detect again.';
+      } catch (e) {
+        footer.textContent = 'Telegram API request failed. Check internet connection.';
+      }
+    }
+
+    async function testTelegramAlert() {
+      const token = document.getElementById('inpToken').value.trim();
+      const chatId = document.getElementById('inpChatId').value.trim();
+      const footer = document.getElementById('editorFooter');
+      if (!token || !chatId) {
+        footer.textContent = 'Please enter or Auto-Detect your Telegram Chat ID first (send /start to your bot).';
+        return;
+      }
+      footer.textContent = 'Sending test alert to Telegram...';
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: 'MDL DrainWatch Test: Telegram Bot Early Warning connection is ACTIVE!'
+          })
+        });
+        const data = await res.json();
+        footer.textContent = data.ok
+          ? 'Test Telegram alert sent successfully!'
+          : `Telegram error: ${data.description || 'Unknown error'}`;
+      } catch (e) {
+        footer.textContent = 'Failed to reach Telegram API.';
+      }
+    }
+
+    loadSavedSettings();
+    syncInputsToCode();
+  </script>
+</body>
+</html>
