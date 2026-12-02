@@ -1,0 +1,63 @@
+{
+  "config": {
+    "drainDepthCm": 150,
+    "warningThresholdCm": 75,
+    "dangerThresholdCm": 110,
+    "sampleIntervalSec": 30
+  },
+  "nodes": {
+    "NODE_A": {
+      "id": "NODE_A",
+      "name": "Sensor Node A",
+      "location": "Drainage Location A (Main Culvert)",
+      "waterLevelCm": 82.5,
+      "rainIntensity": 78,
+      "isRaining": true,
+      "batteryPct": 87,
+      "solarCharging": true,
+      "status": "WARNING",
+      "predicted5mCm": 84.8,
+      "predicted10mCm": 86.7,
+      "predicted15mCm": 88.2,
+      "predictedStatus": "WARNING",
+      "earlyWarning": false,
+      "lastUpdated": "2026-12-01T12:01:03.337Z",
+      "history": [
+        {
+          "ts": "2026-12-01T12:01:03.337Z",
+          "waterLevelCm": 82.5,
+          "rainIntensity": 78
+        }
+      ]
+    },
+    "NODE_B": {
+      "id": "NODE_B",
+      "name": "Sensor Node B",
+      "location": "Drainage Location B (Market Outlet)",
+      "waterLevelCm": 42,
+      "rainIntensity": 18,
+      "isRaining": false,
+      "batteryPct": 84,
+      "solarCharging": true,
+      "status": "SAFE",
+      "predicted5mCm": 42.8,
+      "predicted10mCm": 43.2,
+      "predicted15mCm": 43.5,
+      "predictedStatus": "SAFE",
+      "earlyWarning": false,
+      "lastUpdated": "2026-12-01T12:01:02.165Z",
+      "history": []
+    }
+  },
+  "alerts": [
+    {
+      "id": "1796126463337-j5cr",
+      "ts": "2026-12-01T12:01:03.337Z",
+      "nodeId": "NODE_A",
+      "type": "THRESHOLD",
+      "severity": "WARNING",
+      "message": "Sensor Node A reached WARNING threshold (82.5 cm).",
+      "waterLevelCm": 82.5
+    }
+  ]
+}
